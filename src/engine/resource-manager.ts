@@ -124,7 +124,7 @@ export function collectFromBuilding(state: VillageState, instanceId: string): Vi
 
   const updatedBuilding: PlacedBuilding = {
     ...building,
-    uncollectedResources: 0,
+    uncollectedResources: uncollected - actualAdded,
     lastCollectionTime: Date.now(),
   };
 

@@ -37,27 +37,26 @@ function lookupUpgradeCost(building: PlacedBuilding) {
   if (defense) {
     const lvl = defense.levels.find((l) => l.level === nextLevel);
     if (!lvl) return null;
-    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime };
+    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime, thRequired: lvl.thRequired };
   }
 
   const resBld = getResourceBuilding(building.buildingId);
   if (resBld) {
     const lvl = resBld.levels.find((l) => l.level === nextLevel);
     if (!lvl) return null;
-    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime };
+    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime, thRequired: lvl.thRequired };
   }
 
   const armyBld = getArmyBuilding(building.buildingId);
   if (armyBld) {
     const lvl = armyBld.levels.find((l) => l.level === nextLevel);
     if (!lvl) return null;
-    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime };
+    return { amount: lvl.upgradeCost, resource: lvl.upgradeResource, time: lvl.upgradeTime, thRequired: lvl.thRequired };
   }
 
   return null;
 }
 
-let instanceCounter = 100;
 
 export function useVillage(
   externalState?: VillageState,
@@ -69,7 +68,6 @@ export function useVillage(
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placementMode, setPlacementMode] = useState<PlacementMode | null>(null);
   const [placementType, setPlacementType] = useState<PlacedBuilding['buildingType']>('other');
-  const [placementFree, setPlacementFree] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
 
   const selectedBuilding = useMemo(() => {
@@ -84,12 +82,11 @@ export function useVillage(
 
   const canUpgrade = useMemo(() => {
     if (!selectedBuilding || !upgradeCost) return false;
-    if (selectedBuilding.isUpgrading) return false;
+    if (selectedBuilding.isUpgrading || upgradeCost.thRequired > state.townHallLevel) return false;
     const idle = state.builders.filter((b) => b.isUnlocked && !b.assignedTo);
     if (idle.length === 0) return false;
-    const resKey = upgradeCost.resource === 'Gold' ? 'gold' : 'elixir';
-    return state.resources[resKey] >= upgradeCost.amount;
-  }, [selectedBuilding, upgradeCost, state.builders, state.resources]);
+    return deductResources(state.resources, upgradeCost.amount, upgradeCost.resource) !== null;
+  }, [selectedBuilding, upgradeCost, state.builders, state.resources, state.townHallLevel]);
 
   const builders = useMemo(() => {
     const unlocked = state.builders.filter((b) => b.isUnlocked);
@@ -109,7 +106,7 @@ export function useVillage(
   }, [selectedBuilding, upgradeCost, canUpgrade, setState]);
 
   const handleRemove = useCallback(() => {
-    if (!selectedBuilding || selectedBuilding.buildingId === 'Town Hall') return;
+    if (!selectedBuilding || selectedBuilding.isUpgrading || selectedBuilding.buildingId === 'Town Hall') return;
     setState((prev) => ({
       ...prev,
       buildings: prev.buildings.filter((b) => b.instanceId !== selectedBuilding.instanceId),
@@ -122,11 +119,10 @@ export function useVillage(
   }, []);
 
   const startPlacement = useCallback(
-    (buildingId: string, buildingType: PlacedBuilding['buildingType'], options?: { free?: boolean }) => {
+    (buildingId: string, buildingType: PlacedBuilding['buildingType'], options?: { movingId?: string }) => {
       const size = getBuildingSize(buildingId);
-      setPlacementMode({ buildingId, width: size.w, height: size.h });
+      setPlacementMode({ buildingId, width: size.w, height: size.h, movingId: options?.movingId });
       setPlacementType(buildingType);
-      setPlacementFree(options?.free ?? false);
       setSelectedId(null);
       setShopOpen(false);
     },
@@ -139,7 +135,7 @@ export function useVillage(
       // Walls, traps, and obstacles occupy tiles too (1x1 each), matching the
       // engine's collision rules; without them placement stacks onto them.
       const occupied = buildOccupiedSet([
-        ...state.buildings.map((b) => {
+        ...state.buildings.filter(b => b.instanceId !== placementMode.movingId).map((b) => {
           const s = getBuildingSize(b.buildingId);
           return { gridX: b.gridX, gridY: b.gridY, width: s.w, height: s.h };
         }),
@@ -169,7 +165,21 @@ export function useVillage(
         return;
       }
 
-      instanceCounter += 1;
+      if (placementMode.movingId) {
+        setState(prev => ({
+          ...prev,
+          buildings: prev.buildings.map(b => b.instanceId === placementMode.movingId
+            ? { ...b, gridX, gridY }
+            : b),
+        }));
+        setPlacementMode(null);
+        return;
+      }
+
+      // Derive a free id from the loaded village. Module counters restart on reload.
+      const ids = new Set(state.buildings.map(b => b.instanceId));
+      let instanceCounter = 101;
+      while (ids.has(`bld_${instanceCounter}`)) instanceCounter++;
       const newBuilding: PlacedBuilding = {
         instanceId: `bld_${instanceCounter}`,
         buildingId: placementMode.buildingId,
@@ -183,18 +193,13 @@ export function useVillage(
       };
 
       setState((prev) => {
-        // New buildings cost their level 1 price; moves (placementFree) are free
-        let newResources = prev.resources;
-        if (!placementFree) {
-          const costInfo = getUpgradeCost(placementMode.buildingId, 1);
-          if (!costInfo) return prev;
-          const deducted = deductResources(prev.resources, costInfo.cost, costInfo.resource);
-          if (!deducted) return prev;
-          newResources = deducted;
-        }
+        const costInfo = getUpgradeCost(placementMode.buildingId, 1);
+        if (!costInfo) return prev;
+        const resources = deductResources(prev.resources, costInfo.cost, costInfo.resource);
+        if (!resources) return prev;
         return {
           ...prev,
-          resources: newResources,
+          resources,
           buildings: [...prev.buildings, newBuilding],
         };
       });
@@ -203,7 +208,6 @@ export function useVillage(
     [
       placementMode,
       placementType,
-      placementFree,
       state.buildings,
       state.walls,
       state.traps,

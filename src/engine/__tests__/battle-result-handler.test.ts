@@ -327,6 +327,9 @@ describe('applyAttackRewards', () => {
 
     const result = applyAttackRewards(state, rewards);
 
+    const over = makeVillageState({ resources: makeResources(550000, 560000, 207361) });
+    expect(applyAttackRewards(over, rewards).resources).toEqual(over.resources);
+
     // gold: 495000 + 10000 + 10000 = 515000, capped at 500000
     expect(result.resources.gold).toBe(500000);
     // elixir: 499000 + 5000 + 10000 = 514000, capped at 500000

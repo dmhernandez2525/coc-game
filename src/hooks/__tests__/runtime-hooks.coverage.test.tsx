@@ -38,7 +38,7 @@ describe('useVillage runtime', () => {
     expect(result.current.state.buildings.some(building => building.instanceId === removable.instanceId)).toBe(false);
 
     const before = result.current.state.buildings.length;
-    act(() => result.current.startPlacement('Cannon', 'defense', { free: true }));
+    act(() => result.current.startPlacement('Cannon', 'defense'));
     expect(result.current.placementMode).toMatchObject({ buildingId: 'Cannon', width: 3, height: 3 });
     act(() => result.current.handlePlacementClick(1, 1));
     expect(result.current.state.buildings).toHaveLength(before + 1);
@@ -46,6 +46,30 @@ describe('useVillage runtime', () => {
     act(() => result.current.handlePlacementClick(8, 8));
     act(() => result.current.cancelPlacement());
     expect(result.current.placementMode).toBeNull();
+  });
+
+  it('keeps upgrades and identity when a move is blocked, cancelled or completed', () => {
+    const { result } = renderHook(() => useVillage());
+    const village = createStarterVillage();
+    const camp = village.buildings.find(b => b.buildingId === 'Army Camp')!;
+    camp.level = 4;
+    camp.instanceId = 'bld_101';
+    act(() => result.current.setState(village));
+    const move = () => result.current.startPlacement('Army Camp', 'army', { movingId: camp.instanceId });
+    act(move);
+    act(() => result.current.handlePlacementClick(20, 20));
+    expect(result.current.placementMode).not.toBeNull();
+    act(() => result.current.cancelPlacement());
+    expect(result.current.state.buildings).toContainEqual(camp);
+    act(move);
+    act(() => result.current.handlePlacementClick(0, 0));
+    expect(result.current.state.buildings).toContainEqual({ ...camp, gridX: 0, gridY: 0 });
+    expect(result.current.state.resources).toEqual(village.resources);
+    act(() => result.current.startPlacement('Cannon', 'defense'));
+    act(() => result.current.handlePlacementClick(10, 10));
+    const buildings = result.current.state.buildings;
+    expect(buildings).toHaveLength(village.buildings.length + 1);
+    expect(new Set(buildings.map(b => b.instanceId)).size).toBe(buildings.length);
   });
 
   it('places traps, rejects occupied tiles, and protects the Town Hall from removal', () => {
@@ -58,7 +82,7 @@ describe('useVillage runtime', () => {
     act(() => result.current.startTrapPlacement('Bomb'));
     act(() => result.current.handlePlacementClick(2, 2));
     expect(result.current.state.traps).toHaveLength(1);
-    act(() => result.current.startPlacement('Cannon', 'defense', { free: true }));
+    act(() => result.current.startPlacement('Cannon', 'defense'));
     act(() => result.current.handlePlacementClick(2, 2));
     expect(result.current.placementMode).not.toBeNull();
     act(() => result.current.cancelPlacement());

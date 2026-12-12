@@ -53,25 +53,33 @@ describe('VillageGrid canvas runtime', () => {
         placementMode={{ buildingId: 'Cannon', width: 3, height: 3 }} onPlacementClick={onPlacementClick} />,
     );
     const canvas = container.querySelector('canvas')!;
-    fireEvent.mouseMove(canvas, { clientX: 600, clientY: 200 });
-    fireEvent.mouseDown(canvas, { clientX: 600, clientY: 200 });
-    fireEvent.mouseUp(canvas, { clientX: 600, clientY: 200 });
+    fireEvent.pointerMove(canvas, { isPrimary: true, button: 0, clientX: 600, clientY: 200 });
+    fireEvent.pointerDown(canvas, { isPrimary: true, button: 0, clientX: 600, clientY: 200 });
+    fireEvent.pointerUp(canvas, { isPrimary: true, button: 0, clientX: 600, clientY: 200 });
     expect(onPlacementClick).toHaveBeenCalled();
 
     rerender(
       <VillageGrid state={state} onBuildingClick={onBuildingClick} selectedBuilding={null}
         placementMode={null} onPlacementClick={onPlacementClick} />,
     );
-    fireEvent.mouseDown(canvas, { clientX: 480, clientY: 80 });
-    fireEvent.mouseUp(canvas, { clientX: 480, clientY: 80 });
+    fireEvent.pointerDown(canvas, { isPrimary: true, button: 0, clientX: 480, clientY: 80 });
+    fireEvent.pointerUp(canvas, { isPrimary: true, button: 0, clientX: 480, clientY: 80 });
     expect(onBuildingClick).toHaveBeenCalledWith('town');
 
+    fireEvent.focus(canvas);
+    fireEvent.keyDown(canvas, { key: 'ArrowLeft' });
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'camp' } });
+    expect(onBuildingClick).toHaveBeenCalledWith('camp');
+    fireEvent.click(container.querySelector('[aria-label="Zoom in"]')!);
+    fireEvent.click(container.querySelector('[aria-label="Zoom out"]')!);
+    fireEvent.click(container.querySelector('[aria-label="Center village"]')!);
     fireEvent.wheel(canvas, { deltaY: -200 });
     fireEvent.wheel(canvas, { deltaY: 10_000 });
-    fireEvent.mouseDown(canvas, { clientX: 100, clientY: 100 });
-    fireEvent.mouseMove(canvas, { clientX: 140, clientY: 140 });
-    fireEvent.mouseUp(canvas, { clientX: 160, clientY: 160 });
-    fireEvent.mouseLeave(canvas);
+    fireEvent.pointerDown(canvas, { isPrimary: true, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { isPrimary: true, button: 0, clientX: 140, clientY: 140 });
+    fireEvent.pointerUp(canvas, { isPrimary: true, button: 0, clientX: 160, clientY: 160 });
+    fireEvent.pointerLeave(canvas);
 
     expect(ctx.fillText).toHaveBeenCalled();
     expect(ctx.setLineDash).toHaveBeenCalled();

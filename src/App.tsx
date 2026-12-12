@@ -15,6 +15,7 @@ import {
   getEnemyWarBase,
   getNextAttackerIndex,
 } from './engine/clan-war-manager.ts';
+import { useProgressSave } from './hooks/useProgressSave.ts';
 import { loadAutoSave } from './hooks/useAutoSave.ts';
 import { recordBattleStats, createStatistics } from './engine/statistics-tracker.ts';
 import { withAchievementSync } from './engine/achievement-sync.ts';
@@ -32,6 +33,9 @@ function App() {
   const [villageState, setVillageState] = useState<VillageState>(
     () => clearStaleWarAttack(loadAutoSave() ?? createStarterVillage()),
   );
+
+  const [saveOk, setSaveOk] = useState(true);
+  useProgressSave(villageState, screen === 'village', setSaveOk);
 
   // Leaving the battle screen without finishing cancels the pending war attack
   const handleNavigate = useCallback((next: Screen) => {
@@ -132,6 +136,11 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-900 text-white">
+      {!saveOk && (
+        <p role="alert" className="bg-red-900 p-2 text-center text-white">
+          Unable to save progress. Check browser storage before leaving.
+        </p>
+      )}
       {screen === 'menu' && <MenuScreen onNavigate={handleNavigate} />}
       {screen === 'village' && (
         <VillageScreen

@@ -26,6 +26,17 @@ function makeMixedArmy(scale: number): TrainedTroop[] {
 // ---------------------------------------------------------------------------
 
 describe('simulateCampaignBattle', () => {
+  it('allows a fully trained army within the housing limit to earn every campaign star', () => {
+    const army = makeBarbArmy(4 * 85, 12);
+    for (let level = 1; level <= 90; level += 1) {
+      const result = simulateCampaignBattle(army, level);
+      expect(result?.destructionPercent, 'Level ' + level).toBe(100);
+      expect(result?.stars).toBe(3);
+    }
+    expect(simulateCampaignBattle(makeBarbArmy(10), 1)?.destructionPercent).toBe(68);
+    expect(simulateCampaignBattle(makeBarbArmy(340, 1), 90)?.stars).toBe(0);
+  });
+
   // 1. Invalid level numbers
   describe('invalid level numbers', () => {
     it('returns null for level 0', () => {

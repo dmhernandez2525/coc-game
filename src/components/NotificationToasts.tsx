@@ -25,7 +25,7 @@ export function NotificationToasts({ notifications, onDismiss }: NotificationToa
           <div
             key={n.id}
             role="status"
-            className={`pointer-events-auto overflow-hidden rounded-lg border ${style.border} bg-slate-900/95 shadow-lg backdrop-blur-sm`}
+            className={`overflow-hidden rounded-lg border ${style.border} bg-slate-900/95 shadow-lg backdrop-blur-sm`}
           >
             <div className="flex items-start gap-2 px-3 py-2">
               <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-slate-900 ${style.bar}`}>
@@ -34,7 +34,7 @@ export function NotificationToasts({ notifications, onDismiss }: NotificationToa
               <span className="flex-1 text-sm text-slate-100">{n.message}</span>
               <button
                 onClick={() => onDismiss(n.id)}
-                className="text-slate-500 hover:text-white transition-colors text-sm leading-none"
+                className="pointer-events-auto text-slate-300 hover:text-white transition-colors text-sm leading-none p-1"
                 aria-label="Dismiss notification"
               >
                 x

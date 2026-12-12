@@ -19,6 +19,8 @@ export interface PlacementMode {
   kind?: 'building' | 'trap';
   /** Trap type name, present only when kind is 'trap'. */
   trapId?: string;
+  /** Keep the existing building in the save until a valid destination is chosen. */
+  movingId?: string;
 }
 
 interface VillageGridProps {
@@ -53,6 +55,8 @@ export function VillageGrid({
   onPlacementClick,
 }: VillageGridProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [cursor, setCursor] = useState({ x: 21, y: 21 });
+  const [keyControl, setKeyControl] = useState(false);
   const [camera, setCamera] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1.0);
   const [mouseGrid, setMouseGrid] = useState<{ x: number; y: number } | null>(null);
@@ -84,6 +88,41 @@ export function VillageGrid({
     },
     [camera, zoom, originX, originY],
   );
+
+  const buildingAt = useCallback((x: number, y: number) => state.buildings.find(b => {
+    const size = getBuildingSize(b.buildingId);
+    return x >= b.gridX && x < b.gridX + size.w && y >= b.gridY && y < b.gridY + size.h;
+  }), [state.buildings]);
+
+  function selectCell(x: number, y: number) {
+    if (placementMode) return onPlacementClick(x, y);
+    const building = buildingAt(x, y);
+    if (building) onBuildingClick(building.instanceId);
+  }
+
+  function moveCursor(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+    };
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) selectCell(cursor.x, cursor.y);
+      return;
+    }
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const x = Math.max(0, Math.min(GRID_SIZE - 1, cursor.x + step[0]));
+    const y = Math.max(0, Math.min(GRID_SIZE - 1, cursor.y + step[1]));
+    setKeyControl(true);
+    setCursor({ x, y });
+    setMouseGrid({ x, y });
+    const point = toCanvas(x, y);
+    if (point.x < 64 || point.y < 64 || point.x > canvasWidth - 64 || point.y > canvasHeight - 64) {
+      const target = gridToScreen(x, y);
+      setCamera({ x: -target.x, y: (canvasHeight / 2 - originY) / zoom - target.y });
+    }
+  }
 
   // Render loop
   useEffect(() => {
@@ -132,13 +171,21 @@ export function VillageGrid({
       drawBuilding(ctx, bld, size, toCanvas, zoom, bld.instanceId === selectedBuilding);
     }
 
+    if (keyControl) {
+      const point = toCanvas(cursor.x, cursor.y);
+      drawIsometricTile(ctx, point.x, point.y, zoom, '#38bdf8', '#ffffff');
+    }
+
     // Draw placement ghost
     if (placementMode && mouseGrid) {
       const occupied = buildOccupiedSet(
-        state.buildings.map((b) => {
+        [...state.buildings.filter(b => b.instanceId !== placementMode.movingId).map((b) => {
           const s = getBuildingSize(b.buildingId);
           return { gridX: b.gridX, gridY: b.gridY, width: s.w, height: s.h };
         }),
+        ...[...state.walls, ...state.traps, ...state.obstacles].map(item => ({
+          gridX: item.gridX, gridY: item.gridY, width: 1, height: 1,
+        }))],
       );
       const valid = canPlaceBuilding(
         mouseGrid.x,
@@ -156,12 +203,12 @@ export function VillageGrid({
         }
       }
     }
-  }, [state, camera, zoom, mouseGrid, selectedBuilding, placementMode, toCanvas]);
+  }, [state, camera, zoom, keyControl, cursor, mouseGrid, selectedBuilding, placementMode, toCanvas]);
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
       const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) return;
+      if (!rect || e.isPrimary === false || rect.width === 0) return;
       // Convert client coordinates to canvas coordinates (accounts for CSS scaling)
       const scale = canvasWidth / rect.width;
       const cx = (e.clientX - rect.left) * scale;
@@ -184,7 +231,10 @@ export function VillageGrid({
     [placementMode, zoom, fromCanvas],
   );
 
-  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.isPrimary === false || e.button !== 0) return;
+    setKeyControl(false);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     dragRef.current = {
       dragging: true,
       lastX: e.clientX,
@@ -194,50 +244,30 @@ export function VillageGrid({
     };
   }, []);
 
-  const handleMouseLeave = useCallback(() => {
+  const handlePointerLeave = useCallback(() => {
     dragRef.current.dragging = false;
   }, []);
 
-  const handleMouseUp = useCallback(
-    (e: React.MouseEvent<HTMLCanvasElement>) => {
-      const wasDragging = dragRef.current.dragging;
-      // Compare against where the drag started, not the last mousemove position
-      const movedFar =
-        Math.abs(e.clientX - dragRef.current.startX) > 4 ||
-        Math.abs(e.clientY - dragRef.current.startY) > 4;
-      dragRef.current.dragging = false;
+  function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    const wasDragging = dragRef.current.dragging;
+    // Compare against where the drag started, not the last mousemove position
+    const movedFar =
+      Math.abs(e.clientX - dragRef.current.startX) > 4 ||
+      Math.abs(e.clientY - dragRef.current.startY) > 4;
+    dragRef.current.dragging = false;
 
-      // If the mouse moved significantly, treat it as a drag (not a click)
-      if (wasDragging && movedFar) return;
+    // If the mouse moved significantly, treat it as a drag (not a click)
+    if (!wasDragging || movedFar || e.isPrimary === false) return;
 
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const scale = canvasWidth / rect.width;
-      const cx = (e.clientX - rect.left) * scale;
-      const cy = (e.clientY - rect.top) * scale;
-      const g = fromCanvas(cx, cy);
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const scale = canvasWidth / rect.width;
+    const cx = (e.clientX - rect.left) * scale;
+    const cy = (e.clientY - rect.top) * scale;
+    const g = fromCanvas(cx, cy);
 
-      if (placementMode) {
-        onPlacementClick(g.gridX, g.gridY);
-        return;
-      }
-
-      // Check if a building was clicked
-      for (const bld of state.buildings) {
-        const size = getBuildingSize(bld.buildingId);
-        if (
-          g.gridX >= bld.gridX &&
-          g.gridX < bld.gridX + size.w &&
-          g.gridY >= bld.gridY &&
-          g.gridY < bld.gridY + size.h
-        ) {
-          onBuildingClick(bld.instanceId);
-          return;
-        }
-      }
-    },
-    [state.buildings, placementMode, onPlacementClick, onBuildingClick, fromCanvas],
-  );
+    selectCell(g.gridX, g.gridY);
+  }
 
   // Wheel zoom needs a native non-passive listener: React registers root wheel
   // listeners as passive, so preventDefault() would be ignored and the page scrolls.
@@ -253,17 +283,54 @@ export function VillageGrid({
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={canvasWidth}
-      height={canvasHeight}
-      className="block mx-auto cursor-grab active:cursor-grabbing rounded-lg border border-slate-700"
-      style={{ width: '100%', maxWidth: canvasWidth, height: 'auto' }}
-      onMouseMove={handleMouseMove}
-      onMouseDown={handleMouseDown}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseLeave}
-    />
+    <div className="w-full max-w-[960px]">
+      <div className="flex flex-wrap gap-2 items-center justify-center mb-2 text-sm">
+        <select
+          aria-label="Select building"
+          className="rounded bg-slate-800 p-2 text-slate-100 w-44 max-w-full"
+          value={selectedBuilding ?? ''}
+          disabled={!!placementMode}
+          onChange={event => onBuildingClick(event.target.value)}
+        >
+          <option value="" disabled>Buildings</option>
+          {state.buildings.map(b => (
+            <option key={b.instanceId} value={b.instanceId}>
+              {b.buildingId} · L{b.level} ({b.gridX}, {b.gridY})
+            </option>
+          ))}
+        </select>
+        <button type="button" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(0.4, z - 0.25))} className="bg-slate-800 rounded px-3 py-2">−</button>
+        <button type="button" aria-label="Center village" onClick={() => {
+          setCamera({ x: 0, y: 0 });
+          setZoom(1);
+          setCursor({ x: 21, y: 21 });
+          setMouseGrid(null);
+        }} className="bg-slate-800 rounded px-3 py-2">Center</button>
+        <button type="button" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2.5, z + 0.25))} className="bg-slate-800 rounded px-3 py-2">+</button>
+      </div>
+      <canvas
+        tabIndex={0}
+        aria-label="Village. Drag to pan, tap a tile or use the arrow keys and Enter."
+        onKeyDown={moveCursor}
+        onFocus={() => setKeyControl(true)}
+        onBlur={() => setKeyControl(false)}
+        ref={canvasRef}
+        width={canvasWidth}
+        height={canvasHeight}
+        className="block mx-auto cursor-grab active:cursor-grabbing rounded-lg border border-slate-700"
+        style={{ touchAction: 'none', width: '100%', maxWidth: canvasWidth, height: 'auto' }}
+        onPointerMove={handlePointerMove}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerLeave}
+        onPointerCancel={handlePointerLeave}
+      />
+      {keyControl && (
+        <p role="status" className="text-center text-sm text-slate-200">
+          Tile {cursor.x}, {cursor.y} · {buildingAt(cursor.x, cursor.y)?.buildingId ?? 'Open ground'} · Arrows to move, Enter to select
+        </p>
+      )}
+    </div>
   );
 }
 

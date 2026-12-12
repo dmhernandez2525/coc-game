@@ -22,7 +22,7 @@ interface ResourceBadgeProps {
 function ResourceBadge({ label, value, cap, colorClass }: ResourceBadgeProps) {
   const atCap = cap !== Infinity && value >= cap;
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-800/80 rounded-lg">
+    <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1 bg-slate-800/80 rounded-lg">
       <span className="text-xs text-slate-400">{label}</span>
       <span className={`font-bold text-sm tabular-nums ${atCap ? 'text-red-400' : colorClass}`}>
         {formatResource(Math.floor(value))}
@@ -36,8 +36,8 @@ function ResourceBadge({ label, value, cap, colorClass }: ResourceBadgeProps) {
 
 export function HUD({ resources, storageCaps, builders, townHallLevel, trophies, league, onOpenLeague, onCollectAll }: HUDProps) {
   return (
-    <div className="fixed top-0 left-0 right-0 z-20 bg-slate-950/90 border-b border-slate-700 backdrop-blur-sm">
-      <div className="flex items-center justify-between px-4 py-2 max-w-5xl mx-auto">
+    <div className="relative z-20 bg-slate-950/90 border-b border-slate-700 backdrop-blur-sm">
+      <div className="flex flex-wrap gap-2 items-center justify-between px-2 sm:px-4 py-2 max-w-5xl mx-auto">
         {/* Left: Resources */}
         <div className="flex items-center gap-2 flex-wrap">
           <ResourceBadge label="Gold" value={resources.gold} cap={storageCaps.gold} colorClass="text-yellow-400" />
@@ -48,15 +48,15 @@ export function HUD({ resources, storageCaps, builders, townHallLevel, trophies,
         </div>
 
         {/* Right: Gems, Builders, Trophies */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ResourceBadge label="Gems" value={resources.gems} cap={Infinity} colorClass="text-emerald-400" />
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-800/80 rounded-lg">
+          <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1 bg-slate-800/80 rounded-lg">
             <span className="text-xs text-slate-400">Builders</span>
             <span className="font-bold text-sm text-amber-400 tabular-nums">
               {builders.idle}/{builders.total}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-800/80 rounded-lg">
+          <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1 bg-slate-800/80 rounded-lg">
             <span className="text-xs text-slate-400">Trophies</span>
             <span className="font-bold text-sm text-amber-300 tabular-nums">
               {trophies.toLocaleString()}
@@ -66,7 +66,7 @@ export function HUD({ resources, storageCaps, builders, townHallLevel, trophies,
             <button
               onClick={onOpenLeague}
               disabled={!onOpenLeague}
-              className="flex items-center gap-1.5 px-3 py-1 bg-slate-800/80 hover:bg-slate-700/80 rounded-lg transition-colors disabled:cursor-default disabled:hover:bg-slate-800/80"
+              className="flex items-center gap-1.5 px-2 sm:px-3 py-1 bg-slate-800/80 hover:bg-slate-700/80 rounded-lg transition-colors disabled:cursor-default disabled:hover:bg-slate-800/80"
               title="View league details"
             >
               <span className="text-xs text-slate-400">League</span>

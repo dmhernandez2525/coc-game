@@ -96,6 +96,12 @@ export function calculateAttackRewards(
   };
 }
 
+// Campaign and gem rewards can legitimately put a village over its normal
+// storage limit. A new raid must only cap its incoming loot.
+function creditLoot(balance: number, incoming: number, capacity: number): number {
+  return balance + Math.max(0, Math.min(incoming, capacity - balance));
+}
+
 /** Apply attack rewards to the village state. Returns updated state. */
 export function applyAttackRewards(
   state: VillageState,
@@ -109,9 +115,9 @@ export function applyAttackRewards(
   const totalDE = rewards.darkElixir + rewards.leagueBonusDarkElixir;
 
   const resources: ResourceAmounts = {
-    gold: Math.min(state.resources.gold + totalGold, caps.gold),
-    elixir: Math.min(state.resources.elixir + totalElixir, caps.elixir),
-    darkElixir: Math.min(state.resources.darkElixir + totalDE, caps.darkElixir),
+    gold: creditLoot(state.resources.gold, totalGold, caps.gold),
+    elixir: creditLoot(state.resources.elixir, totalElixir, caps.elixir),
+    darkElixir: creditLoot(state.resources.darkElixir, totalDE, caps.darkElixir),
     gems: state.resources.gems,
   };
 
@@ -168,12 +174,9 @@ export function applyBattleOutcome(
     ...trophyResult.state,
     resources: {
       ...trophyResult.state.resources,
-      gold: Math.min(trophyResult.state.resources.gold + result.loot.gold, caps.gold),
-      elixir: Math.min(trophyResult.state.resources.elixir + result.loot.elixir, caps.elixir),
-      darkElixir: Math.min(
-        trophyResult.state.resources.darkElixir + result.loot.darkElixir,
-        caps.darkElixir,
-      ),
+      gold: creditLoot(trophyResult.state.resources.gold, result.loot.gold, caps.gold),
+      elixir: creditLoot(trophyResult.state.resources.elixir, result.loot.elixir, caps.elixir),
+      darkElixir: creditLoot(trophyResult.state.resources.darkElixir, result.loot.darkElixir, caps.darkElixir),
     },
   };
 
