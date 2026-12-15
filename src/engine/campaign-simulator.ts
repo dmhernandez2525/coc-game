@@ -52,7 +52,7 @@ function calculateBaseDefensePower(base: NPCBase | null): number {
  *   1.0x -> ~60% destruction
  *   1.5x -> ~75% destruction
  *   2.0x -> ~85% destruction
- *   3.0x+ -> ~95%+ destruction
+ *   3.25x -> 100% destruction
  */
 export function simulateCampaignBattle(
   playerArmy: TrainedTroop[],
@@ -71,8 +71,13 @@ export function simulateCampaignBattle(
 
   const ratio = playerPower / Math.max(1, npcPower);
 
-  // Smooth curve: higher ratio = more destruction, diminishing returns past 2x
-  const destructionPercent = Math.min(100, Math.round(100 * (1 - Math.exp(-ratio * 0.9))));
+  // Keep the original curve through 2x. Its asymptote previously required
+  // 5.89x power for a third star, beyond even four fully upgraded camps.
+  // Interpolate the remaining damage to 100% at 3.25x power.
+  const damage = ratio <= 2
+    ? 1 - Math.exp(-ratio * 0.9)
+    : 1 - Math.exp(-1.8) * Math.max(0, (3.25 - ratio) / 1.25);
+  const destructionPercent = Math.round(100 * damage);
 
   // Town Hall is destroyed when player has clear advantage or high destruction
   const townHallDestroyed = destructionPercent >= 70 || ratio >= 1.3;

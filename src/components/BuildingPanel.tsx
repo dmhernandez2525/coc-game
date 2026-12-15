@@ -6,6 +6,7 @@ interface UpgradeCost {
   amount: number;
   resource: string;
   time: number;
+  thRequired?: number;
 }
 
 interface BuildingPanelProps {
@@ -15,6 +16,7 @@ interface BuildingPanelProps {
   onRemove: () => void;
   onClose: () => void;
   canUpgrade: boolean;
+  townHallLevel?: number;
   upgradeCost: UpgradeCost | null;
   onToggleXBowMode?: () => void;
   onReloadAmmo?: () => void;
@@ -48,6 +50,7 @@ export function BuildingPanel({
   onRemove,
   onClose,
   canUpgrade,
+  townHallLevel,
   upgradeCost,
   onToggleXBowMode,
   onReloadAmmo,
@@ -57,7 +60,7 @@ export function BuildingPanel({
   const ammoProfile = getDefenseAmmoProfile(building.buildingId);
   const ammo = getBuildingAmmo(building);
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 border-t-2 border-amber-500/60 backdrop-blur-sm">
+    <div className="fixed bottom-0 left-0 right-0 z-30 max-h-[80svh] overflow-y-auto bg-slate-900/95 border-t-2 border-amber-500/60 backdrop-blur-sm">
       <div className="max-w-2xl mx-auto px-4 py-3">
         {/* Header */}
         <div className="flex items-center justify-between mb-2">
@@ -130,11 +133,14 @@ export function BuildingPanel({
               {upgradeCost.amount.toLocaleString()} {upgradeCost.resource}
             </span>
             {' '}({formatTime(upgradeCost.time)})
+            {townHallLevel && upgradeCost.thRequired && upgradeCost.thRequired > townHallLevel && (
+              <p className="text-amber-300">Requires Town Hall {upgradeCost.thRequired}</p>
+            )}
           </div>
         )}
 
         {/* Action buttons */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={onUpgrade}
             disabled={!canUpgrade || building.isUpgrading}
@@ -150,7 +156,10 @@ export function BuildingPanel({
           </button>
           {building.buildingId !== 'Town Hall' && (
             <button
-              onClick={onRemove}
+              disabled={building.isUpgrading}
+              onClick={() => {
+                if (window.confirm(`Remove ${building.buildingId} and lose its upgrades?`)) onRemove();
+              }}
               className="px-4 py-1.5 rounded font-semibold text-sm transition-colors bg-red-700 hover:bg-red-600 text-white"
             >
               Remove

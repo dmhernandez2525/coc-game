@@ -297,6 +297,8 @@ describe('collectFromBuilding', () => {
 
     // max cap for TH1 is 1000, current is 500, so can add at most 500 of the 800
     expect(result.resources.gold).toBe(TH1_GOLD_CAP);
+    expect(result.buildings[0].uncollectedResources).toBe(300);
+    expect(collectAllResources(result).buildings[0].uncollectedResources).toBe(300);
   });
 
   it('resets uncollectedResources to 0 after collection', () => {

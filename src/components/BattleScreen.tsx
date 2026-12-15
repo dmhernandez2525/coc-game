@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import type { Screen } from '../App.tsx';
 import type { VillageState } from '../types/village.ts';
 import type { BattleState, BattleResult, BattleBuilding, DeployedTroop, ActiveSpell } from '../types/battle.ts';
@@ -148,10 +148,10 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
   // Battle with the player's actual army/spells when provided by the host app
   const villageState = useMemo(() => externalState ?? createStarterVillage(), [externalState]);
 
-  // Pick an enemy base and build the initial battle state once per village state.
+  // Keep the same opponent when the parent persists a finished battle.
   // Unlocked heroes join the deploy bar with their equipment boosts and
   // assigned pets, and the base's loot becomes raidable.
-  const battleSetup = useMemo(() => {
+  const [battleSetup] = useState(() => {
     const npcBase = enemyBase ?? getRandomNPCBase(villageState.townHallLevel);
     if (!npcBase) return null;
     const equipmentLevels = Object.fromEntries(
@@ -187,13 +187,21 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
     // Multiplayer raids pay trophies scaled by the TH matchup; war attacks pay none
     const trophyOffer = warMode ? 0 : getBaseTrophyOffer(npcBase, villageState.townHallLevel);
     return { trophyOffer, initial };
-  }, [villageState, enemyBase, warMode]);
+  });
 
   const npcBaseFound = battleSetup !== null;
   const trophyOffer = battleSetup?.trophyOffer ?? 0;
   const [tickedState, setTickedState] = useState<BattleState | null>(null);
   const battleState = tickedState ?? battleSetup?.initial ?? null;
   const [result, setResult] = useState<BattleResult | null>(null);
+  const settled = useRef(false);
+  useLayoutEffect(() => {
+    if (!result || settled.current || !onBattleComplete) return;
+    settled.current = true;
+    onBattleComplete(result);
+  }, [result, onBattleComplete]);
+  const [cursor, setCursor] = useState({ x: 20, y: 15 });
+  const [showCursor, setShowCursor] = useState(false);
   const [selectedTroop, setSelectedTroop] = useState<string | null>(
     () => battleSetup?.initial.availableTroops.find((t) => t.count > 0)?.name ?? null,
   );
@@ -201,7 +209,7 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
   const [selectedHero, setSelectedHero] = useState<string | null>(null);
   const [selectedReinforcement, setSelectedReinforcement] = useState<'cc' | 'siege' | null>(null);
   const stateRef = useRef<BattleState | null>(null);
-  useEffect(() => { stateRef.current = battleState; }, [battleState]);
+  useLayoutEffect(() => { stateRef.current = battleState; }, [battleState]);
 
   // Transient visual effects (projectiles, death puffs) live outside React state
   // so they can be advanced every tick without re-rendering the whole tree. The
@@ -236,17 +244,17 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
   useEffect(() => {
     if (!battleState) return;
     const ctx = canvasRef.current?.getContext('2d');
-    if (ctx) drawBattleField(ctx, battleState.buildings, battleState.deployedTroops, battleState.spells, fxRef.current);
-  }, [battleState]);
+    if (!ctx) return;
+    drawBattleField(ctx, battleState.buildings, battleState.deployedTroops, battleState.spells, fxRef.current);
+    if (showCursor) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cursor.x * CELL, cursor.y * CELL, CELL, CELL);
+    }
+  }, [battleState, cursor, showCursor]);
 
-  const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const deployAt = useCallback((gx: number, gy: number) => {
     if (!battleState || battleState.phase === 'ended') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const gx = Math.floor(((e.clientX - rect.left) * (CW / rect.width)) / CELL);
-    const gy = Math.floor(((e.clientY - rect.top) * (CH / rect.height)) / CELL);
-
     // Deploy hero if one is selected (one deploy per hero per battle)
     if (selectedHero) {
       const next = deployHeroToBattle(battleState, selectedHero, gx, gy);
@@ -288,6 +296,32 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
     }
   }, [battleState, selectedTroop, selectedSpell, selectedHero, selectedReinforcement]);
 
+  function handleCanvasClick(event: React.MouseEvent<HTMLCanvasElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const gx = Math.floor(((event.clientX - rect.left) * (CW / rect.width)) / CELL);
+    const gy = Math.floor(((event.clientY - rect.top) * (CH / rect.height)) / CELL);
+    setShowCursor(false);
+    deployAt(gx, gy);
+  }
+
+  function handleKey(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    const offsets: Record<string, [number, number]> = {
+      ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    };
+    const delta = offsets[event.key];
+    if (delta) {
+      event.preventDefault();
+      setShowCursor(true);
+      setCursor({
+        x: Math.max(0, Math.min(CW / CELL - 1, cursor.x + delta[0])),
+        y: Math.max(0, Math.min(CH / CELL - 1, cursor.y + delta[1])),
+      });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) deployAt(cursor.x, cursor.y);
+    }
+  }
+
   const handleSelectTroop = useCallback((name: string) => {
     setSelectedSpell(null);
     setSelectedHero(null);
@@ -325,9 +359,8 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
   }, [battleState, trophyOffer]);
 
   const handleReturnHome = useCallback(() => {
-    if (result && onBattleComplete) onBattleComplete(result);
     onNavigate('village');
-  }, [result, onBattleComplete, onNavigate]);
+  }, [onNavigate]);
 
   if (!npcBaseFound) {
     return (
@@ -352,9 +385,12 @@ export function BattleScreen({ onNavigate, externalState, onBattleComplete, enem
   const attackerSiege = battleState.attackerSiege ?? null;
   const showSupportBar = availableHeroes.length > 0 || attackerCC !== null || attackerSiege !== null;
   return (
-    <div className="relative flex items-center justify-center min-h-screen bg-slate-950">
+    <div className={`relative flex items-center justify-center min-h-[calc(100svh-3.5rem)] bg-slate-950 pt-28 sm:pt-14 ${showSupportBar ? 'pb-40' : 'pb-24'}`}>
       <canvas ref={canvasRef} width={CW} height={CH} onClick={handleCanvasClick}
-        className="border border-slate-700 rounded-lg cursor-crosshair max-w-full max-h-[80vh]"
+        tabIndex={result ? -1 : 0} onKeyDown={handleKey}
+        onFocus={() => setShowCursor(true)} onBlur={() => setShowCursor(false)}
+        aria-label={`Battlefield. Arrows to aim, Enter to deploy. Tile ${cursor.x}, ${cursor.y}`}
+        className="border border-slate-700 rounded-lg cursor-crosshair max-w-full h-auto touch-manipulation"
         style={{ imageRendering: 'pixelated' }} />
       {!result && (
         <BattleHUD state={battleState} selectedTroop={selectedTroop} selectedSpell={selectedSpell}

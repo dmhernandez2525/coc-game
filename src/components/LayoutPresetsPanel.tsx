@@ -26,7 +26,7 @@ export function LayoutPresetsPanel({ presets, onSave, onLoad, onDelete, onClose 
   };
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 w-96 bg-slate-900/95 border-l-2 border-amber-500/60 backdrop-blur-sm flex flex-col">
+    <div className="fixed inset-y-0 right-0 z-40 w-96 max-w-full bg-slate-900/95 border-l-2 border-amber-500/60 backdrop-blur-sm flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700">
         <div>

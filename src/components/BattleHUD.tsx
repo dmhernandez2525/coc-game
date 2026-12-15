@@ -34,7 +34,7 @@ export function BattleHUD({ state, selectedTroop, selectedSpell, onDeployTroop, 
   return (
     <div className="absolute inset-0 pointer-events-none z-10">
       {/* Top bar */}
-      <div className="pointer-events-auto flex items-center justify-between px-4 py-2 bg-slate-900/90 border-b border-slate-700">
+      <div className="pointer-events-auto flex flex-wrap gap-2 items-center justify-between px-2 sm:px-4 py-2 bg-slate-900/90 border-b border-slate-700">
         <div className="flex items-center gap-3">
           <span className="font-mono text-lg font-bold text-amber-400 tabular-nums">
             {formatTimer(state.timeRemaining)}
@@ -50,7 +50,7 @@ export function BattleHUD({ state, selectedTroop, selectedSpell, onDeployTroop, 
           <StarIcon filled={state.stars >= 3} />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-yellow-400">{formatResource(state.loot.gold)} G</span>
             <span className="text-purple-400">{formatResource(state.loot.elixir)} E</span>
@@ -71,6 +71,7 @@ export function BattleHUD({ state, selectedTroop, selectedSpell, onDeployTroop, 
           {state.availableTroops.map((troop) => (
             <button
               key={troop.name}
+              aria-pressed={selectedTroop === troop.name}
               onClick={() => onDeployTroop(troop.name)}
               disabled={troop.count <= 0}
               className={`flex flex-col items-center px-3 py-2 rounded-lg min-w-[72px] transition-colors ${
@@ -91,6 +92,7 @@ export function BattleHUD({ state, selectedTroop, selectedSpell, onDeployTroop, 
           {state.availableSpells.map((spell) => (
             <button
               key={spell.name}
+              aria-pressed={selectedSpell === spell.name}
               onClick={() => onDeploySpell(spell.name)}
               disabled={spell.count <= 0}
               className={`flex flex-col items-center px-3 py-2 rounded-lg min-w-[72px] transition-colors ${

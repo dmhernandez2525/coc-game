@@ -28,7 +28,7 @@ const MAX_STARS = 270;
 
 function StarDisplay({ earned, max }: { earned: number; max: number }) {
   return (
-    <span className="flex gap-0.5">
+    <span className="flex gap-0.5"><span className="sr-only">{earned} of {max} stars</span>
       {Array.from({ length: max }, (_, i) => (
         <span key={i} className={i < earned ? 'text-yellow-400' : 'text-gray-600'}>
           &#9733;
@@ -142,7 +142,7 @@ export function CampaignScreen({
     <div className="flex flex-col items-center min-h-screen bg-slate-900 p-4">
       <div className="w-full max-w-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
           <button
             onClick={() => onNavigate('village')}
             className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition-colors"
@@ -205,7 +205,7 @@ export function CampaignScreen({
 
         {/* Last attack result */}
         {lastResult && (
-          <div className="mb-4 p-3 bg-slate-800 border border-slate-600 rounded-lg text-sm text-slate-200 text-center">
+          <div role="status" className="mb-4 p-3 bg-slate-800 border border-slate-600 rounded-lg text-sm text-slate-200 text-center">
             {lastResult}
           </div>
         )}
@@ -218,7 +218,7 @@ export function CampaignScreen({
         )}
 
         {/* Level list */}
-        <div className="flex flex-col gap-2 overflow-y-auto max-h-[calc(100vh-260px)] pr-1">
+        <div className="flex flex-col gap-2 overflow-y-auto max-h-[max(14rem,calc(100svh-260px))] pr-1">
           {levels.map((level) => {
             const lp = getLevelProgress(level.level, campaignProgress);
             return (

@@ -236,7 +236,7 @@ function TownHallPanel({
     : [];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 border-t-2 border-amber-500/60 backdrop-blur-sm">
+    <div className="fixed bottom-0 left-0 right-0 z-30 max-h-[80svh] overflow-y-auto bg-slate-900/95 border-t-2 border-amber-500/60 backdrop-blur-sm">
       <div className="max-w-2xl mx-auto px-4 py-3">
         {/* Header */}
         <div className="flex items-center justify-between mb-2">
@@ -339,7 +339,7 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
   const { collect, collectAll, storageCaps } = useResources(state, setState);
 
   const [activePanel, setActivePanel] = useState<ActivePanel>('none');
-  const [gameSpeed, setGameSpeed] = useState(1);
+  const gameSpeed = state.gameClockSpeed;
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
 
   // Auto-save every 30 seconds; the callback drives the "Saved" indicator
@@ -391,21 +391,30 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
       const uncollected = building.uncollectedResources ?? 0;
       if (uncollected > 0) {
         collect(instanceId);
-        return;
+        // Even a full collector must be selectable when storage has no room.
       }
     }
     handleBuildingClick(instanceId);
   };
 
   const handleSave = useCallback((slotId: string) => {
-    saveManager.save(state, slotId);
-  }, [state]);
+    if (saveManager.save(state, slotId)) {
+      setLastSavedAt(Date.now());
+      pushToast('success', 'Village saved');
+    } else {
+      pushToast('error', 'Unable to save. Check browser storage.');
+    }
+  }, [state, pushToast]);
 
   const handleLoad = useCallback((slotId: string) => {
     const loaded = saveManager.load(slotId);
-    if (loaded) setState(loaded);
+    if (!loaded) {
+      pushToast('error', 'This save could not be opened.');
+      return;
+    }
+    setState(loaded);
     setActivePanel('none');
-  }, [setState]);
+  }, [setState, pushToast]);
 
   const handleDeleteSave = useCallback((slotId: string) => {
     saveManager.delete(slotId);
@@ -435,7 +444,6 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
   }, [setState]);
 
   const handleChangeSpeed = useCallback((speed: number) => {
-    setGameSpeed(speed);
     setState((prev) => ({ ...prev, gameClockSpeed: speed }));
   }, [setState]);
 
@@ -531,17 +539,10 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
   // Building move handler
   const handleMoveBuilding = useCallback(() => {
     if (!selectedBuilding || selectedBuilding.buildingId === 'Town Hall') return;
-    // Remove the building and enter placement mode for it
-    const buildingId = selectedBuilding.buildingId;
-    const buildingType = selectedBuilding.buildingType;
-    const instanceToMove = selectedBuilding.instanceId;
-    setState((prev) => ({
-      ...prev,
-      buildings: prev.buildings.filter((b) => b.instanceId !== instanceToMove),
-    }));
-    handleClosePanel();
-    startPlacement(buildingId, buildingType, { free: true });
-  }, [selectedBuilding, setState, handleClosePanel, startPlacement]);
+    startPlacement(selectedBuilding.buildingId, selectedBuilding.buildingType, {
+      movingId: selectedBuilding.instanceId,
+    });
+  }, [selectedBuilding, startPlacement]);
 
   // Trap placement: route through placement mode so the player picks the tile,
   // exactly like buildings. The engine deducts the build cost and enforces caps.
@@ -828,7 +829,7 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
         onCollectAll={collectAll}
       />
 
-      <div className="pt-14 pb-4 flex flex-col items-center">
+      <div className="pt-2 pb-4 flex flex-col items-center">
         <VillageGrid
           state={state}
           onBuildingClick={handleBuildingInteract}
@@ -1013,6 +1014,7 @@ export function VillageScreen({ onNavigate, externalState, externalSetState }: V
           onRemove={handleRemove}
           onClose={handleClosePanel}
           canUpgrade={canUpgrade}
+          townHallLevel={state.townHallLevel}
           upgradeCost={upgradeCost}
           onToggleXBowMode={handleToggleXBowMode}
           onReloadAmmo={handleReloadDefenseAmmo}

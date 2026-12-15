@@ -33,8 +33,8 @@ export function createStarterVillage(): VillageState {
     makePlacedBuilding('Elixir Storage', 'resource_storage', 20, 24),
     makePlacedBuilding('Army Camp', 'army', 15, 15),
     makePlacedBuilding('Barracks', 'army', 25, 15),
-    makePlacedBuilding('Cannon', 'defense', 18, 17),
-    makePlacedBuilding('Cannon', 'defense', 23, 23),
+    makePlacedBuilding('Cannon', 'defense', 16, 24),
+    makePlacedBuilding('Cannon', 'defense', 24, 24),
   ];
 
   const builders = createBuilderSlots();

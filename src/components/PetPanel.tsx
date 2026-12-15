@@ -164,7 +164,7 @@ export function PetPanel({
   const allPets = Object.values(pets);
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-96 bg-slate-900/95 border-l-2 border-purple-500/60 backdrop-blur-sm flex flex-col">
+    <div className="fixed inset-y-0 right-0 z-50 w-96 max-w-full bg-slate-900/95 border-l-2 border-purple-500/60 backdrop-blur-sm flex flex-col">
       {/* Header */}
       <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
         <div>

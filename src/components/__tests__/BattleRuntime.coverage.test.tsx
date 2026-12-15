@@ -61,6 +61,10 @@ describe('Battle runtime screens', () => {
     );
     const canvas = container.querySelector('canvas')!;
     fireEvent.click(screen.getByRole('button', { name: /^Barbarianx3$/ }));
+    fireEvent.focus(canvas);
+    fireEvent.keyDown(canvas, { key: 'ArrowLeft' });
+    expect(canvas.getAttribute('aria-label')).toContain('19, 15');
+    fireEvent.keyDown(canvas, { key: 'Enter' });
     fireEvent.click(canvas, { clientX: 20, clientY: 20 });
     fireEvent.click(screen.getByRole('button', { name: /Healing Spell/ }));
     fireEvent.click(canvas, { clientX: 40, clientY: 40 });
@@ -73,8 +77,9 @@ describe('Battle runtime screens', () => {
     vi.advanceTimersByTime(100);
     fireEvent.click(screen.getByRole('button', { name: 'Surrender' }));
     expect(screen.getByText(/Defeat|Victory!/)).toBeTruthy();
+    expect(onBattleComplete).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Return Home' }));
-    expect(onBattleComplete).toHaveBeenCalled();
+    expect(onBattleComplete).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith('village');
     expect(ctx.fillRect).toHaveBeenCalled();
   });
